@@ -176,6 +176,7 @@ function updateHistory() {
     # ${1} : List of species to exclude
     # ${2} : Path to the run directory
     # ${3} : List of species to include
+    # ${4} : Optional CH4 configuration (e.g. CH4_ISOTOPOLOGUES)
     #========================================================================
 
     # File to be modified
@@ -221,7 +222,22 @@ function updateHistory() {
             sed -i "/ProdCOfromCH4/d"   "${file}"
             sed -i "/ProdCOfromNMVOC/d" "${file}"
             sed -i "/LossCObyOH/d"       "${file}"
-            firstProdLoss="Loss_CH4"
+            # A total-CH4 run retains aggregate and sector-resolved CH4
+            # losses, but not isotopologue or sector-by-isotopologue losses.
+            # Match the isotopologue target prefix so this also covers any
+            # sector suffix appended to the diagnostic name.
+            if [[ "x${4}" != "xCH4_ISOTOPOLOGUES" ]]; then
+                sed -i -E \
+                    "/'Loss(C12H4|C13H4|C12H3D|C13H3D)by/d" \
+                    "${file}"
+            fi
+            # GCHP currently includes the aggregate Loss_CH4 field, whereas
+            # the GCClassic oxidants template starts with LossCH4byOH.
+            if grep -q "'Loss_CH4" "${file}"; then
+                firstProdLoss="Loss_CH4"
+            else
+                firstProdLoss="LossCH4byOH"
+            fi
             ;;
         CO)
             sed -i "/Loss_CH4/d"       "${file}"
@@ -239,7 +255,7 @@ function updateHistory() {
     # GCHP component label).
     if [[ -n "${firstProdLoss}" ]]; then
         sed -i -E \
-            "s/^[[:space:]]*'${firstProdLoss}/  ProdLoss.fields:          '${firstProdLoss}/" \
+            "s/^[[:space:]]*'${firstProdLoss}([[:space:]]*')/  ProdLoss.fields:          '${firstProdLoss}\1/" \
             "${file}"
     fi
 }
@@ -322,6 +338,7 @@ function singleOxidantsSpecies() {
     # Arguments:
     # ${1} : Species that you wish to retain
     # ${2} : Path to the run directory
+    # ${3} : Optional CH4 configuration (e.g. CH4_ISOTOPOLOGUES)
     #========================================================================
 
     # Error check arguments
@@ -345,7 +362,7 @@ function singleOxidantsSpecies() {
     updateGeosChemConfig "${exclude}" "${rundir}"
     updateHemcoConfig    "${exclude}" "${rundir}"
     updateHemcoDiagn     "${exclude}" "${rundir}"
-    updateHistory        "${exclude}" "${rundir}" "${include}"
+    updateHistory        "${exclude}" "${rundir}" "${include}" "${3}"
     updateExtData        "${exclude}" "${rundir}"
 }
 
@@ -415,5 +432,6 @@ function methaneIsotopologues() {
     # checks by default.  Channel-resolved losses are computed directly by
     # the analytical solver instead of using transported KPP accumulators.
     sed -i "/^[[:space:]]*'SpeciesConc',/a\             'Isotopologues'," "${hist}"
+    sed_ie 's/^\([[:space:]]*\)#CH4_ISOTOPOLOGUES /\1/' "${hist}"
 
 }

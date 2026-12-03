@@ -1335,7 +1335,7 @@ if [[ "x${sim_name}" == "xcarbon"   ||
     if [[ "x${sim_extra_option}" != "xnone" ]]; then
 	if [[ "x${sim_name}" == "xoxidants" ]]; then
 	    if [[ "x${sim_extra_option}" == "xCH4_ISOTOPOLOGUES" ]]; then
-		singleOxidantsSpecies "CH4" "${rundir}"
+		singleOxidantsSpecies "CH4" "${rundir}" "${sim_extra_option}"
 		methaneIsotopologues "${rundir}"
 	    else
 		singleOxidantsSpecies "${sim_extra_option}" "${rundir}"
